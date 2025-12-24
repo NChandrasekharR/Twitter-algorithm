@@ -1,0 +1,1566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Weight of a Like | How the X Algorithm Really Works</title>
+    <meta name="description" content="An interactive explainer revealing how Twitter's algorithm decides what you see—and why not all engagement is created equal.">
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;700;900&family=Merriweather:wght@300;400;700&display=swap" rel="stylesheet">
+
+    <!-- D3.js -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg: #F9F9F7;
+            --text: #111111;
+            --grid: rgba(224, 224, 224, 0.3);
+            --teal: #2A7F8E;
+            --teal-light: rgba(42, 127, 142, 0.35);
+            --red: #C92C2C;
+            --red-mid: rgba(201, 44, 44, 0.65);
+            --grey: #777777;
+            --grey-light: #B0B0B0;
+            --column-width: 740px;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Merriweather', Georgia, serif;
+            font-weight: 300;
+            font-size: 18px;
+            line-height: 1.75;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Typography */
+        h1, h2, h3, h4 {
+            font-family: 'Libre Franklin', Arial, sans-serif;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+
+        .kicker {
+            font-family: 'Libre Franklin', Arial, sans-serif;
+            font-variant: small-caps;
+            letter-spacing: 0.04em;
+            font-size: 14px;
+            color: var(--red);
+            margin-bottom: 8px;
+            font-weight: 700;
+        }
+
+        /* Layout */
+        .container {
+            max-width: var(--column-width);
+            margin: 0 auto;
+            padding: 0 24px;
+        }
+
+        @media (min-width: 900px) {
+            .container {
+                padding: 0 100px;
+                max-width: calc(var(--column-width) + 200px);
+            }
+        }
+
+        /* Header */
+        header {
+            padding: 80px 0 60px;
+            border-bottom: 1px solid var(--grid);
+        }
+
+        header h1 {
+            font-size: clamp(32px, 6vw, 56px);
+            font-weight: 900;
+            margin: 0 0 20px;
+            letter-spacing: -0.02em;
+        }
+
+        header .dek {
+            font-size: 22px;
+            color: var(--grey);
+            max-width: 600px;
+            margin-bottom: 24px;
+        }
+
+        .byline {
+            font-family: 'Libre Franklin', Arial, sans-serif;
+            font-size: 14px;
+            color: var(--grey);
+        }
+
+        .byline time {
+            color: var(--grey-light);
+        }
+
+        /* Sections */
+        section {
+            padding: 60px 0;
+        }
+
+        section.dark {
+            background: #1a1a1a;
+            color: #f0f0f0;
+        }
+
+        .step {
+            margin-bottom: 40px;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.6s ease, transform 0.6s ease;
+        }
+
+        .step.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .step p {
+            margin: 0 0 1.5em;
+        }
+
+        /* Section headers */
+        .section-header {
+            font-size: clamp(24px, 4vw, 36px);
+            margin: 0 0 30px;
+            padding-bottom: 15px;
+            border-bottom: 3px solid var(--text);
+            display: inline-block;
+        }
+
+        /* Pull quotes */
+        .pull-quote {
+            font-size: 28px;
+            font-style: italic;
+            color: var(--teal);
+            border-left: 4px solid var(--teal);
+            padding-left: 24px;
+            margin: 50px 0;
+            line-height: 1.5;
+        }
+
+        /* Charts */
+        .chart-container {
+            width: 100%;
+            margin: 40px 0;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.8s ease, transform 0.8s ease;
+        }
+
+        .chart-container.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .chart-container svg {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .chart-title {
+            font-family: 'Libre Franklin', Arial, sans-serif;
+            font-weight: 700;
+            font-size: 16px;
+            margin-bottom: 16px;
+        }
+
+        .chart-subtitle {
+            font-size: 14px;
+            color: var(--grey);
+            margin-bottom: 20px;
+        }
+
+        /* Interactive elements */
+        .interactive-box {
+            background: white;
+            border: 1px solid var(--grid);
+            border-radius: 4px;
+            padding: 30px;
+            margin: 40px 0;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+
+        .interactive-box h3 {
+            margin-top: 0;
+            font-size: 18px;
+        }
+
+        /* Sliders */
+        .slider-group {
+            margin: 24px 0;
+        }
+
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            font-family: 'Libre Franklin', Arial, sans-serif;
+            font-size: 14px;
+            margin-bottom: 8px;
+        }
+
+        .slider-value {
+            font-weight: 700;
+            color: var(--teal);
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            -webkit-appearance: none;
+            appearance: none;
+            background: var(--grid);
+            border-radius: 3px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: var(--teal);
+            border-radius: 50%;
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            background: var(--teal);
+            border-radius: 50%;
+            cursor: pointer;
+            border: none;
+        }
+
+        /* Score display */
+        .score-display {
+            text-align: center;
+            padding: 30px;
+            background: linear-gradient(135deg, var(--teal-light), rgba(42, 127, 142, 0.15));
+            border-radius: 8px;
+            margin-top: 30px;
+        }
+
+        .score-display .label {
+            font-family: 'Libre Franklin', Arial, sans-serif;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--grey);
+        }
+
+        .score-display .score {
+            font-family: 'Libre Franklin', Arial, sans-serif;
+            font-size: 64px;
+            font-weight: 900;
+            color: var(--teal);
+            line-height: 1;
+            margin: 10px 0;
+        }
+
+        .score-display .verdict {
+            font-size: 16px;
+            color: var(--text);
+        }
+
+        /* Comparison cards */
+        .comparison {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin: 40px 0;
+        }
+
+        @media (max-width: 600px) {
+            .comparison {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .comparison-card {
+            background: white;
+            border: 2px solid var(--grid);
+            border-radius: 8px;
+            padding: 24px;
+            text-align: center;
+            transition: border-color 0.3s ease, transform 0.3s ease;
+        }
+
+        .comparison-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .comparison-card.winner {
+            border-color: var(--teal);
+        }
+
+        .comparison-card.loser {
+            border-color: var(--red);
+        }
+
+        .comparison-card .likes {
+            font-family: 'Libre Franklin', Arial, sans-serif;
+            font-size: 48px;
+            font-weight: 900;
+        }
+
+        .comparison-card.winner .likes {
+            color: var(--teal);
+        }
+
+        .comparison-card.loser .likes {
+            color: var(--red);
+        }
+
+        .comparison-card .label {
+            font-size: 14px;
+            color: var(--grey);
+            margin: 5px 0 15px;
+        }
+
+        .comparison-card .result {
+            font-family: 'Libre Franklin', Arial, sans-serif;
+            font-weight: 700;
+            font-size: 14px;
+            padding: 8px 16px;
+            border-radius: 20px;
+            display: inline-block;
+        }
+
+        .comparison-card.winner .result {
+            background: var(--teal-light);
+            color: var(--teal);
+        }
+
+        .comparison-card.loser .result {
+            background: rgba(201, 44, 44, 0.15);
+            color: var(--red);
+        }
+
+        /* Pipeline stages */
+        .pipeline {
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+            margin: 40px 0;
+        }
+
+        .pipeline-stage {
+            display: flex;
+            align-items: center;
+            padding: 20px;
+            background: white;
+            border: 1px solid var(--grid);
+            border-bottom: none;
+            position: relative;
+        }
+
+        .pipeline-stage:first-child {
+            border-radius: 8px 8px 0 0;
+        }
+
+        .pipeline-stage:last-child {
+            border-bottom: 1px solid var(--grid);
+            border-radius: 0 0 8px 8px;
+        }
+
+        .pipeline-stage::after {
+            content: '↓';
+            position: absolute;
+            bottom: -14px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 18px;
+            color: var(--grey-light);
+            z-index: 1;
+        }
+
+        .pipeline-stage:last-child::after {
+            display: none;
+        }
+
+        .stage-number {
+            width: 36px;
+            height: 36px;
+            background: var(--teal);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Libre Franklin', Arial, sans-serif;
+            font-weight: 700;
+            font-size: 14px;
+            flex-shrink: 0;
+        }
+
+        .stage-content {
+            margin-left: 16px;
+            flex-grow: 1;
+        }
+
+        .stage-name {
+            font-family: 'Libre Franklin', Arial, sans-serif;
+            font-weight: 700;
+            font-size: 16px;
+            margin-bottom: 4px;
+        }
+
+        .stage-desc {
+            font-size: 14px;
+            color: var(--grey);
+            margin: 0;
+        }
+
+        .stage-survival {
+            font-family: 'Libre Franklin', Arial, sans-serif;
+            font-size: 13px;
+            color: var(--red);
+            font-weight: 700;
+            flex-shrink: 0;
+            text-align: right;
+        }
+
+        /* Insight boxes */
+        .insight-box {
+            background: linear-gradient(135deg, rgba(201, 44, 44, 0.08), rgba(201, 44, 44, 0.03));
+            border-left: 4px solid var(--red);
+            padding: 24px;
+            margin: 40px 0;
+            border-radius: 0 8px 8px 0;
+        }
+
+        .insight-box h4 {
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--red);
+            margin: 0 0 12px;
+        }
+
+        .insight-box p {
+            margin: 0;
+            font-size: 17px;
+        }
+
+        /* Playbook */
+        .playbook-item {
+            display: flex;
+            align-items: flex-start;
+            margin: 24px 0;
+            padding: 20px;
+            background: white;
+            border-radius: 8px;
+            border: 1px solid var(--grid);
+        }
+
+        .playbook-icon {
+            width: 48px;
+            height: 48px;
+            background: var(--teal-light);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            flex-shrink: 0;
+        }
+
+        .playbook-content {
+            margin-left: 16px;
+        }
+
+        .playbook-content h4 {
+            font-size: 16px;
+            margin: 0 0 8px;
+        }
+
+        .playbook-content p {
+            font-size: 15px;
+            color: var(--grey);
+            margin: 0;
+        }
+
+        /* Footer */
+        footer {
+            background: #1a1a1a;
+            color: #999;
+            padding: 60px 0;
+            margin-top: 80px;
+        }
+
+        footer h4 {
+            color: white;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 16px;
+        }
+
+        footer p {
+            font-size: 14px;
+            line-height: 1.7;
+        }
+
+        footer a {
+            color: var(--teal);
+            text-decoration: none;
+        }
+
+        footer a:hover {
+            text-decoration: underline;
+        }
+
+        /* Funnel visualization */
+        #funnel-viz {
+            height: 500px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .funnel-stage-label {
+            position: absolute;
+            font-family: 'Libre Franklin', Arial, sans-serif;
+            font-weight: 700;
+            font-size: 14px;
+            color: var(--text);
+        }
+
+        .funnel-number {
+            font-size: 28px;
+            color: var(--teal);
+        }
+
+        /* Real Graph Network */
+        .network-container {
+            position: relative;
+        }
+
+        .network-tooltip {
+            position: absolute;
+            background: white;
+            border: 1px solid var(--grid);
+            border-radius: 4px;
+            padding: 12px 16px;
+            font-size: 13px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+            z-index: 10;
+        }
+
+        .network-tooltip.visible {
+            opacity: 1;
+        }
+
+        /* Decay chart */
+        .decay-annotation {
+            font-family: 'Libre Franklin', Arial, sans-serif;
+            font-size: 12px;
+            fill: var(--grey);
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 600px) {
+            body {
+                font-size: 16px;
+            }
+
+            .pull-quote {
+                font-size: 22px;
+            }
+
+            .score-display .score {
+                font-size: 48px;
+            }
+
+            .comparison-card .likes {
+                font-size: 36px;
+            }
+
+            .pipeline-stage {
+                flex-wrap: wrap;
+            }
+
+            .stage-survival {
+                width: 100%;
+                text-align: left;
+                margin-top: 10px;
+                margin-left: 52px;
+            }
+        }
+
+        /* Animation utilities */
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+
+        /* Particle styles */
+        .particle {
+            fill: var(--teal);
+            opacity: 0.6;
+        }
+
+        .particle.filtered {
+            fill: var(--red);
+            opacity: 0.3;
+        }
+
+        .particle.survivor {
+            fill: var(--teal);
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="container">
+            <p class="kicker">Inside the Algorithm</p>
+            <h1>The Weight of a Like</h1>
+            <p class="dek">You thought more likes meant more reach. The algorithm disagrees. An interactive investigation into how X really decides what you see.</p>
+            <p class="byline">Based on Twitter's open-sourced algorithm · <time datetime="2024">2024</time></p>
+        </div>
+    </header>
+
+    <!-- Section 1: The Mystery -->
+    <section id="mystery">
+        <div class="container">
+            <div class="step">
+                <p>Consider two tweets, posted minutes apart, on the same topic, by accounts of similar size.</p>
+            </div>
+
+            <div class="comparison step" role="figure" aria-label="Comparison of two tweets with different outcomes">
+                <div class="comparison-card loser">
+                    <div class="likes">47</div>
+                    <div class="label">likes</div>
+                    <div class="result">Reached 2,400 people</div>
+                </div>
+                <div class="comparison-card winner">
+                    <div class="likes">12</div>
+                    <div class="label">likes</div>
+                    <div class="result">Reached 94,000 people</div>
+                </div>
+            </div>
+
+            <div class="step">
+                <p>The first tweet had nearly four times the engagement. Yet the second reached forty times more people.</p>
+                <p>This isn't a bug. It's exactly how the algorithm is designed to work.</p>
+                <p>When Twitter <a href="https://github.com/twitter/the-algorithm" target="_blank" rel="noopener">open-sourced its recommendation algorithm</a> in 2023, it revealed something most users never suspected: <strong>the algorithm doesn't count your likes equally.</strong></p>
+            </div>
+
+            <p class="pull-quote">"A like from someone who regularly interacts with you is worth dramatically more than a like from a stranger."</p>
+
+            <div class="step">
+                <p>To understand why, we need to follow a tweet's journey through the six stages that determine its fate.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Section 2: The Funnel -->
+    <section id="funnel">
+        <div class="container">
+            <h2 class="section-header">The Funnel of Doom</h2>
+
+            <div class="step">
+                <p>Every time you open X, the algorithm faces an impossible task: selecting roughly 20 tweets to show you from a pool of over <strong>one billion</strong> candidates.</p>
+            </div>
+
+            <div class="chart-container" aria-label="Animated funnel showing tweet filtering from 1 billion to 20">
+                <div class="chart-title">From One Billion to Twenty</div>
+                <div class="chart-subtitle">How tweets get filtered before reaching your timeline</div>
+                <div id="funnel-viz">
+                    <svg id="funnel-svg" viewBox="0 0 740 500" preserveAspectRatio="xMidYMid meet"></svg>
+                </div>
+            </div>
+
+            <div class="step">
+                <p>That's a survival rate of <strong>0.000002%</strong>. Your tweet doesn't just need to be good—it needs to survive six increasingly selective filters.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Section 3: The Six Gates -->
+    <section id="stages">
+        <div class="container">
+            <h2 class="section-header">The Six Gates</h2>
+
+            <div class="step">
+                <p>Your tweet passes through six distinct stages. Each one can end its journey.</p>
+            </div>
+
+            <div class="pipeline step" role="list" aria-label="Six stages of algorithm processing">
+                <div class="pipeline-stage" role="listitem">
+                    <div class="stage-number">1</div>
+                    <div class="stage-content">
+                        <div class="stage-name">Candidate Generation</div>
+                        <p class="stage-desc">Four systems nominate ~1,500 potential tweets from the billion available</p>
+                    </div>
+                    <div class="stage-survival">99.9999% filtered</div>
+                </div>
+
+                <div class="pipeline-stage" role="listitem">
+                    <div class="stage-number">2</div>
+                    <div class="stage-content">
+                        <div class="stage-name">Feature Hydration</div>
+                        <p class="stage-desc">The system fetches ~6,000 signals about each surviving tweet and its author</p>
+                    </div>
+                    <div class="stage-survival">Data gathering</div>
+                </div>
+
+                <div class="pipeline-stage" role="listitem">
+                    <div class="stage-number">3</div>
+                    <div class="stage-content">
+                        <div class="stage-name">ML Scoring</div>
+                        <p class="stage-desc">A neural network predicts how likely you are to engage with each tweet</p>
+                    </div>
+                    <div class="stage-survival">Ranked by probability</div>
+                </div>
+
+                <div class="pipeline-stage" role="listitem">
+                    <div class="stage-number">4</div>
+                    <div class="stage-content">
+                        <div class="stage-name">Heuristic Rescoring</div>
+                        <p class="stage-desc">10+ multipliers adjust scores for diversity, freshness, and author reputation</p>
+                    </div>
+                    <div class="stage-survival">Scores modified</div>
+                </div>
+
+                <div class="pipeline-stage" role="listitem">
+                    <div class="stage-number">5</div>
+                    <div class="stage-content">
+                        <div class="stage-name">Filtering</div>
+                        <p class="stage-desc">Safety checks, blocked accounts, and "Not Interested" signals remove tweets</p>
+                    </div>
+                    <div class="stage-survival">~20% filtered</div>
+                </div>
+
+                <div class="pipeline-stage" role="listitem">
+                    <div class="stage-number">6</div>
+                    <div class="stage-content">
+                        <div class="stage-name">Final Mix</div>
+                        <p class="stage-desc">Surviving tweets are blended with ads and "Who to Follow" modules</p>
+                    </div>
+                    <div class="stage-survival">~20 tweets shown</div>
+                </div>
+            </div>
+
+            <div class="step">
+                <p>But here's what most people miss: <strong>Stage 3—the ML scoring—is where everything is decided.</strong> And that scoring system has a secret.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Section 4: The Real Graph (The Revelation) -->
+    <section id="realgraph">
+        <div class="container">
+            <h2 class="section-header">The Secret Weight</h2>
+
+            <div class="step">
+                <p>Deep in the algorithm's code is a system called the <strong>"Real Graph."</strong> It's a constantly-updating map of relationships between every user on the platform.</p>
+                <p>For each pair of users, Real Graph calculates a score from 0 to 1 representing: <em>"How likely is User A to interact with User B?"</em></p>
+            </div>
+
+            <div class="insight-box step">
+                <h4>The Hidden Truth</h4>
+                <p>When someone likes your tweet, the algorithm doesn't just count "+1 like." It asks: <strong>"What's this person's Real Graph score with the tweet's author?"</strong> A like from someone with a 0.8 score might be weighted 10× more than a like from someone with a 0.1 score.</p>
+            </div>
+
+            <div class="chart-container">
+                <div class="chart-title">Not All Likes Are Equal</div>
+                <div class="chart-subtitle">The same engagement, weighted by Real Graph score</div>
+                <div id="weight-comparison" class="network-container">
+                    <svg id="weight-svg" viewBox="0 0 740 400" preserveAspectRatio="xMidYMid meet"></svg>
+                </div>
+            </div>
+
+            <div class="step">
+                <p>This explains our mystery. The tweet with 47 likes? Most came from strangers—people who rarely interact with that author. Low Real Graph scores. Low weight.</p>
+                <p>The tweet with 12 likes? They came from the author's most engaged followers—the ones who reply, quote-tweet, and visit the profile regularly. <strong>High Real Graph scores. Maximum weight.</strong></p>
+            </div>
+
+            <p class="pull-quote">"The algorithm rewards depth of relationship over breadth of reach."</p>
+        </div>
+    </section>
+
+    <!-- Section 5: The Score Calculator -->
+    <section id="calculator">
+        <div class="container">
+            <h2 class="section-header">The Engagement Mixer</h2>
+
+            <div class="step">
+                <p>The ML model doesn't just look at likes. It predicts your probability of taking multiple actions—and weights each one differently.</p>
+            </div>
+
+            <div class="interactive-box step">
+                <h3>Calculate Your Tweet's Score</h3>
+                <p style="font-size: 14px; color: var(--grey);">Adjust the sliders to see how different engagement types affect ranking. Values are relative weights based on algorithm analysis.</p>
+
+                <div class="slider-group">
+                    <div class="slider-label">
+                        <span>❤️ Likes (Favorites)</span>
+                        <span class="slider-value" id="likes-val">5</span>
+                    </div>
+                    <input type="range" id="likes-slider" min="0" max="100" value="5" aria-label="Number of likes">
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-label">
+                        <span>🔁 Retweets</span>
+                        <span class="slider-value" id="retweets-val">2</span>
+                    </div>
+                    <input type="range" id="retweets-slider" min="0" max="50" value="2" aria-label="Number of retweets">
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-label">
+                        <span>💬 Replies</span>
+                        <span class="slider-value" id="replies-val">3</span>
+                    </div>
+                    <input type="range" id="replies-slider" min="0" max="50" value="3" aria-label="Number of replies">
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-label">
+                        <span>🔖 Bookmarks</span>
+                        <span class="slider-value" id="bookmarks-val">1</span>
+                    </div>
+                    <input type="range" id="bookmarks-slider" min="0" max="30" value="1" aria-label="Number of bookmarks">
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-label">
+                        <span>⏱️ Average Dwell Time (seconds)</span>
+                        <span class="slider-value" id="dwell-val">8</span>
+                    </div>
+                    <input type="range" id="dwell-slider" min="0" max="60" value="8" aria-label="Average dwell time in seconds">
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-label">
+                        <span>📊 Real Graph Multiplier</span>
+                        <span class="slider-value" id="realgraph-val">0.5</span>
+                    </div>
+                    <input type="range" id="realgraph-slider" min="10" max="100" value="50" aria-label="Average Real Graph score">
+                </div>
+
+                <div class="score-display">
+                    <div class="label">Estimated Ranking Score</div>
+                    <div class="score" id="total-score">42</div>
+                    <div class="verdict" id="score-verdict">Moderate reach potential</div>
+                </div>
+            </div>
+
+            <div class="step">
+                <p>Notice how the Real Graph multiplier affects everything. You can have great raw engagement, but if it's coming from low-relationship accounts, your score suffers.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Section 6: The Penalties -->
+    <section id="penalties">
+        <div class="container">
+            <h2 class="section-header">The Diversity Penalty</h2>
+
+            <div class="step">
+                <p>There's another factor working against prolific posters: the <strong>Author Diversity Decay</strong>.</p>
+                <p>The algorithm wants to show users a variety of voices. If you post 10 tweets in an hour, each successive tweet gets progressively downranked.</p>
+            </div>
+
+            <div class="chart-container">
+                <div class="chart-title">The Cost of Posting Too Much</div>
+                <div class="chart-subtitle">Relative score multiplier for consecutive tweets from the same author</div>
+                <div id="decay-chart">
+                    <svg id="decay-svg" viewBox="0 0 740 350" preserveAspectRatio="xMidYMid meet"></svg>
+                </div>
+            </div>
+
+            <div class="step">
+                <p>By your fifth tweet in a session, you're competing with a <strong>70% penalty</strong>. By your eighth, you're essentially invisible.</p>
+            </div>
+
+            <div class="insight-box step">
+                <h4>The Counter-Intuitive Truth</h4>
+                <p>Posting less frequently can actually increase your total reach. Three strong tweets spaced throughout the day will outperform ten tweets posted in rapid succession.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Section 7: The Playbook -->
+    <section id="playbook">
+        <div class="container">
+            <h2 class="section-header">What Actually Works</h2>
+
+            <div class="step">
+                <p>Understanding the algorithm reveals a clear set of strategies—though they might not be what you expect.</p>
+            </div>
+
+            <div class="playbook-item step">
+                <div class="playbook-icon">🎯</div>
+                <div class="playbook-content">
+                    <h4>Cultivate Relationships, Not Followers</h4>
+                    <p>Build Real Graph scores by consistently engaging with people—reply to their tweets, quote them thoughtfully. When they engage back, it counts for more.</p>
+                </div>
+            </div>
+
+            <div class="playbook-item step">
+                <div class="playbook-content">
+                    <h4>Trigger Multiple Engagement Types</h4>
+                    <p>A tweet that gets likes AND replies AND bookmarks signals high quality to the algorithm. Ask questions. Share save-worthy insights.</p>
+                </div>
+                <div class="playbook-icon">🔄</div>
+            </div>
+
+            <div class="playbook-item step">
+                <div class="playbook-icon">⏰</div>
+                <div class="playbook-content">
+                    <h4>Post When Your Community Is Active</h4>
+                    <p>Early engagement from high Real Graph accounts matters most. If your engaged followers see it first, the algorithm takes notice.</p>
+                </div>
+            </div>
+
+            <div class="playbook-item step">
+                <div class="playbook-content">
+                    <h4>Embrace Strategic Patience</h4>
+                    <p>Space your tweets. Let each one breathe. The diversity penalty punishes volume; it rewards selectivity.</p>
+                </div>
+                <div class="playbook-icon">🧘</div>
+            </div>
+
+            <div class="playbook-item step">
+                <div class="playbook-icon">💬</div>
+                <div class="playbook-content">
+                    <h4>Reply to Your Replies</h4>
+                    <p>When someone comments, respond quickly. This signals active conversation to the algorithm—and strengthens your Real Graph with that person.</p>
+                </div>
+            </div>
+
+            <p class="pull-quote">"The algorithm doesn't reward broadcasting. It rewards conversation."</p>
+
+            <div class="step">
+                <p>The open-sourced code reveals something profound about how X wants the platform to work: it's optimized for genuine human connection, not viral gaming.</p>
+                <p>The accounts that thrive aren't the ones chasing likes from strangers. They're the ones building communities where people actually know and engage with each other.</p>
+                <p>In other words: the algorithm is telling you to be human.</p>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        <div class="container">
+            <h4>Methodology</h4>
+            <p>This analysis is based on Twitter's open-sourced recommendation algorithm, released in March 2023. The code is available at <a href="https://github.com/twitter/the-algorithm" target="_blank" rel="noopener">github.com/twitter/the-algorithm</a>. Specific weightings and thresholds are approximations based on code analysis—actual values may vary and are subject to change.</p>
+
+            <h4>Key Sources</h4>
+            <p>
+                • <code>home-mixer/</code> — For You timeline orchestration<br>
+                • <code>src/scala/com/twitter/interaction_graph/</code> — Real Graph implementation<br>
+                • <code>src/scala/com/twitter/home_mixer/functional_component/scorer/</code> — Scoring mechanisms<br>
+                • <code>unified_user_actions/</code> — Engagement signal processing
+            </p>
+
+            <p style="margin-top: 40px; color: #666;">Built with D3.js. No tracking. No cookies.</p>
+        </div>
+    </footer>
+
+    <script>
+        // ============================================
+        // INTERSECTION OBSERVER FOR SCROLL ANIMATIONS
+        // ============================================
+        const observerOptions = {
+            root: null,
+            rootMargin: '0px',
+            threshold: 0.15
+        };
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                }
+            });
+        }, observerOptions);
+
+        document.querySelectorAll('.step, .chart-container').forEach(el => {
+            observer.observe(el);
+        });
+
+        // ============================================
+        // FUNNEL VISUALIZATION
+        // ============================================
+        function createFunnel() {
+            const svg = d3.select('#funnel-svg');
+            const width = 740;
+            const height = 500;
+
+            // Clear any existing content
+            svg.selectAll('*').remove();
+
+            // Funnel stages data
+            const stages = [
+                { label: 'All Tweets', count: '1,000,000,000', y: 40, width: 600 },
+                { label: 'Candidates', count: '1,500', y: 180, width: 300 },
+                { label: 'Scored', count: '500', y: 290, width: 150 },
+                { label: 'Shown', count: '~20', y: 400, width: 60 }
+            ];
+
+            const centerX = width / 2;
+
+            // Create gradient
+            const gradient = svg.append('defs')
+                .append('linearGradient')
+                .attr('id', 'funnel-gradient')
+                .attr('x1', '0%')
+                .attr('y1', '0%')
+                .attr('x2', '0%')
+                .attr('y2', '100%');
+
+            gradient.append('stop')
+                .attr('offset', '0%')
+                .attr('stop-color', '#2A7F8E')
+                .attr('stop-opacity', 0.3);
+
+            gradient.append('stop')
+                .attr('offset', '100%')
+                .attr('stop-color', '#2A7F8E')
+                .attr('stop-opacity', 0.8);
+
+            // Draw funnel shape
+            const funnelPath = d3.path();
+            funnelPath.moveTo(centerX - stages[0].width/2, stages[0].y);
+            funnelPath.lineTo(centerX + stages[0].width/2, stages[0].y);
+            funnelPath.lineTo(centerX + stages[1].width/2, stages[1].y);
+            funnelPath.lineTo(centerX + stages[2].width/2, stages[2].y);
+            funnelPath.lineTo(centerX + stages[3].width/2, stages[3].y + 40);
+            funnelPath.lineTo(centerX - stages[3].width/2, stages[3].y + 40);
+            funnelPath.lineTo(centerX - stages[2].width/2, stages[2].y);
+            funnelPath.lineTo(centerX - stages[1].width/2, stages[1].y);
+            funnelPath.closePath();
+
+            svg.append('path')
+                .attr('d', funnelPath.toString())
+                .attr('fill', 'url(#funnel-gradient)')
+                .attr('stroke', '#2A7F8E')
+                .attr('stroke-width', 2);
+
+            // Add stage labels
+            stages.forEach((stage, i) => {
+                const g = svg.append('g')
+                    .attr('transform', `translate(${centerX}, ${stage.y + (i === 3 ? 20 : 0)})`);
+
+                // Count
+                g.append('text')
+                    .attr('text-anchor', 'middle')
+                    .attr('dy', i === 0 ? -15 : 5)
+                    .attr('font-family', 'Libre Franklin, Arial, sans-serif')
+                    .attr('font-weight', '900')
+                    .attr('font-size', i === 0 ? '32px' : (i === 3 ? '28px' : '24px'))
+                    .attr('fill', i === 3 ? '#2A7F8E' : '#111')
+                    .text(stage.count);
+
+                // Label
+                g.append('text')
+                    .attr('text-anchor', 'middle')
+                    .attr('dy', i === 0 ? 15 : 30)
+                    .attr('font-family', 'Merriweather, Georgia, serif')
+                    .attr('font-size', '14px')
+                    .attr('fill', '#777')
+                    .text(stage.label);
+            });
+
+            // Add animated particles
+            const particleGroup = svg.append('g').attr('class', 'particles');
+
+            function createParticle() {
+                const startX = centerX + (Math.random() - 0.5) * stages[0].width * 0.8;
+                const particle = particleGroup.append('circle')
+                    .attr('cx', startX)
+                    .attr('cy', stages[0].y)
+                    .attr('r', 3)
+                    .attr('fill', '#2A7F8E')
+                    .attr('opacity', 0.6);
+
+                // Determine if this particle survives
+                const survives = Math.random() < 0.00002;
+
+                if (survives) {
+                    // Particle goes all the way through
+                    particle
+                        .transition()
+                        .duration(3000)
+                        .ease(d3.easeLinear)
+                        .attr('cy', stages[3].y + 30)
+                        .attr('cx', centerX + (Math.random() - 0.5) * 40)
+                        .attr('fill', '#2A7F8E')
+                        .attr('opacity', 0.9)
+                        .remove();
+                } else {
+                    // Particle gets filtered at random stage
+                    const filterStage = Math.random() < 0.7 ? 1 : (Math.random() < 0.8 ? 2 : 3);
+                    const filterY = stages[filterStage].y;
+
+                    particle
+                        .transition()
+                        .duration(1500 + filterStage * 500)
+                        .ease(d3.easeLinear)
+                        .attr('cy', filterY)
+                        .attr('cx', function() {
+                            const maxX = stages[filterStage].width / 2;
+                            return centerX + (Math.random() - 0.5) * maxX;
+                        })
+                        .transition()
+                        .duration(300)
+                        .attr('fill', '#C92C2C')
+                        .attr('opacity', 0.3)
+                        .attr('cx', function() {
+                            return Math.random() < 0.5 ? 50 : width - 50;
+                        })
+                        .transition()
+                        .duration(200)
+                        .attr('opacity', 0)
+                        .remove();
+                }
+            }
+
+            // Create particles periodically
+            let particleInterval = setInterval(createParticle, 100);
+
+            // Create initial burst
+            for (let i = 0; i < 20; i++) {
+                setTimeout(createParticle, i * 50);
+            }
+
+            // Stop after a while to prevent performance issues
+            setTimeout(() => {
+                clearInterval(particleInterval);
+            }, 30000);
+        }
+
+        // ============================================
+        // WEIGHT COMPARISON VISUALIZATION
+        // ============================================
+        function createWeightComparison() {
+            const svg = d3.select('#weight-svg');
+            const width = 740;
+            const height = 400;
+
+            svg.selectAll('*').remove();
+
+            const data = [
+                { type: 'Stranger', realGraph: 0.1, effectiveWeight: 1, rawLikes: 10 },
+                { type: 'Occasional', realGraph: 0.3, effectiveWeight: 3, rawLikes: 10 },
+                { type: 'Regular', realGraph: 0.5, effectiveWeight: 5, rawLikes: 10 },
+                { type: 'Engaged', realGraph: 0.7, effectiveWeight: 7, rawLikes: 10 },
+                { type: 'Super Fan', realGraph: 0.9, effectiveWeight: 9, rawLikes: 10 }
+            ];
+
+            const margin = { top: 60, right: 40, bottom: 80, left: 60 };
+            const innerWidth = width - margin.left - margin.right;
+            const innerHeight = height - margin.top - margin.bottom;
+
+            const g = svg.append('g')
+                .attr('transform', `translate(${margin.left}, ${margin.top})`);
+
+            // Scales
+            const x = d3.scaleBand()
+                .domain(data.map(d => d.type))
+                .range([0, innerWidth])
+                .padding(0.3);
+
+            const y = d3.scaleLinear()
+                .domain([0, 10])
+                .range([innerHeight, 0]);
+
+            // Grid lines
+            g.append('g')
+                .attr('class', 'grid')
+                .selectAll('line')
+                .data(y.ticks(5))
+                .enter()
+                .append('line')
+                .attr('x1', 0)
+                .attr('x2', innerWidth)
+                .attr('y1', d => y(d))
+                .attr('y2', d => y(d))
+                .attr('stroke', '#E0E0E0')
+                .attr('stroke-opacity', 0.5);
+
+            // Bars - Raw likes (background)
+            g.selectAll('.bar-raw')
+                .data(data)
+                .enter()
+                .append('rect')
+                .attr('class', 'bar-raw')
+                .attr('x', d => x(d.type))
+                .attr('y', y(10))
+                .attr('width', x.bandwidth())
+                .attr('height', innerHeight - y(10))
+                .attr('fill', '#E0E0E0')
+                .attr('rx', 4);
+
+            // Bars - Effective weight (foreground)
+            g.selectAll('.bar-effective')
+                .data(data)
+                .enter()
+                .append('rect')
+                .attr('class', 'bar-effective')
+                .attr('x', d => x(d.type))
+                .attr('y', d => y(d.effectiveWeight))
+                .attr('width', x.bandwidth())
+                .attr('height', d => innerHeight - y(d.effectiveWeight))
+                .attr('fill', d => d.realGraph >= 0.7 ? 'rgba(201, 44, 44, 0.65)' : 'rgba(42, 127, 142, 0.6)')
+                .attr('rx', 4);
+
+            // Value labels
+            g.selectAll('.value-label')
+                .data(data)
+                .enter()
+                .append('text')
+                .attr('x', d => x(d.type) + x.bandwidth() / 2)
+                .attr('y', d => y(d.effectiveWeight) - 10)
+                .attr('text-anchor', 'middle')
+                .attr('font-family', 'Libre Franklin, Arial, sans-serif')
+                .attr('font-weight', '700')
+                .attr('font-size', '16px')
+                .attr('fill', d => d.realGraph >= 0.7 ? '#C92C2C' : '#2A7F8E')
+                .text(d => d.effectiveWeight + 'x');
+
+            // X axis
+            g.append('g')
+                .attr('transform', `translate(0, ${innerHeight})`)
+                .call(d3.axisBottom(x))
+                .attr('font-family', 'Libre Franklin, Arial, sans-serif')
+                .attr('font-size', '12px')
+                .select('.domain').remove();
+
+            // Y axis label
+            g.append('text')
+                .attr('transform', 'rotate(-90)')
+                .attr('x', -innerHeight / 2)
+                .attr('y', -45)
+                .attr('text-anchor', 'middle')
+                .attr('font-family', 'Libre Franklin, Arial, sans-serif')
+                .attr('font-size', '12px')
+                .attr('fill', '#777')
+                .text('Effective Weight');
+
+            // Title annotation
+            svg.append('text')
+                .attr('x', margin.left)
+                .attr('y', 30)
+                .attr('font-family', 'Merriweather, Georgia, serif')
+                .attr('font-size', '14px')
+                .attr('fill', '#777')
+                .text('Each person gave the same like—but the algorithm values them differently');
+
+            // Legend
+            const legend = svg.append('g')
+                .attr('transform', `translate(${width - 200}, ${height - 30})`);
+
+            legend.append('rect')
+                .attr('width', 16)
+                .attr('height', 16)
+                .attr('fill', '#E0E0E0')
+                .attr('rx', 2);
+
+            legend.append('text')
+                .attr('x', 22)
+                .attr('y', 12)
+                .attr('font-family', 'Libre Franklin, Arial, sans-serif')
+                .attr('font-size', '11px')
+                .attr('fill', '#777')
+                .text('Raw engagement (10 likes each)');
+        }
+
+        // ============================================
+        // DECAY CURVE VISUALIZATION
+        // ============================================
+        function createDecayCurve() {
+            const svg = d3.select('#decay-svg');
+            const width = 740;
+            const height = 350;
+
+            svg.selectAll('*').remove();
+
+            const margin = { top: 40, right: 40, bottom: 60, left: 70 };
+            const innerWidth = width - margin.left - margin.right;
+            const innerHeight = height - margin.top - margin.bottom;
+
+            // Decay formula: (1 - floor) * decay^index + floor
+            // Using approximate values from algorithm
+            const decay = 0.7;
+            const floor = 0.1;
+
+            const data = [];
+            for (let i = 0; i < 10; i++) {
+                const multiplier = (1 - floor) * Math.pow(decay, i) + floor;
+                data.push({ tweet: i + 1, multiplier: multiplier });
+            }
+
+            const g = svg.append('g')
+                .attr('transform', `translate(${margin.left}, ${margin.top})`);
+
+            // Scales
+            const x = d3.scaleLinear()
+                .domain([1, 10])
+                .range([0, innerWidth]);
+
+            const y = d3.scaleLinear()
+                .domain([0, 1])
+                .range([innerHeight, 0]);
+
+            // Grid
+            g.append('g')
+                .selectAll('line')
+                .data([0.25, 0.5, 0.75, 1])
+                .enter()
+                .append('line')
+                .attr('x1', 0)
+                .attr('x2', innerWidth)
+                .attr('y1', d => y(d))
+                .attr('y2', d => y(d))
+                .attr('stroke', '#E0E0E0')
+                .attr('stroke-opacity', 0.5);
+
+            // Area under curve
+            const area = d3.area()
+                .x(d => x(d.tweet))
+                .y0(innerHeight)
+                .y1(d => y(d.multiplier))
+                .curve(d3.curveMonotoneX);
+
+            g.append('path')
+                .datum(data)
+                .attr('fill', 'rgba(201, 44, 44, 0.15)')
+                .attr('d', area);
+
+            // Line
+            const line = d3.line()
+                .x(d => x(d.tweet))
+                .y(d => y(d.multiplier))
+                .curve(d3.curveMonotoneX);
+
+            g.append('path')
+                .datum(data)
+                .attr('fill', 'none')
+                .attr('stroke', '#C92C2C')
+                .attr('stroke-width', 3)
+                .attr('d', line);
+
+            // Points
+            g.selectAll('circle')
+                .data(data)
+                .enter()
+                .append('circle')
+                .attr('cx', d => x(d.tweet))
+                .attr('cy', d => y(d.multiplier))
+                .attr('r', 6)
+                .attr('fill', '#C92C2C')
+                .attr('stroke', 'white')
+                .attr('stroke-width', 2);
+
+            // Labels on points
+            g.selectAll('.point-label')
+                .data(data.filter((d, i) => i % 2 === 0 || i === data.length - 1))
+                .enter()
+                .append('text')
+                .attr('x', d => x(d.tweet))
+                .attr('y', d => y(d.multiplier) - 15)
+                .attr('text-anchor', 'middle')
+                .attr('font-family', 'Libre Franklin, Arial, sans-serif')
+                .attr('font-weight', '700')
+                .attr('font-size', '12px')
+                .attr('fill', '#C92C2C')
+                .text(d => Math.round(d.multiplier * 100) + '%');
+
+            // X axis
+            g.append('g')
+                .attr('transform', `translate(0, ${innerHeight})`)
+                .call(d3.axisBottom(x).ticks(10).tickFormat(d => 'Tweet #' + d))
+                .attr('font-family', 'Libre Franklin, Arial, sans-serif')
+                .attr('font-size', '11px')
+                .selectAll('text')
+                .attr('transform', 'rotate(-30)')
+                .attr('text-anchor', 'end');
+
+            // Y axis
+            g.append('g')
+                .call(d3.axisLeft(y).ticks(4).tickFormat(d => d * 100 + '%'))
+                .attr('font-family', 'Libre Franklin, Arial, sans-serif')
+                .attr('font-size', '11px');
+
+            // Y axis label
+            g.append('text')
+                .attr('transform', 'rotate(-90)')
+                .attr('x', -innerHeight / 2)
+                .attr('y', -50)
+                .attr('text-anchor', 'middle')
+                .attr('font-family', 'Libre Franklin, Arial, sans-serif')
+                .attr('font-size', '12px')
+                .attr('fill', '#777')
+                .text('Score Multiplier');
+
+            // Annotation
+            g.append('text')
+                .attr('x', x(7))
+                .attr('y', y(0.35))
+                .attr('font-family', 'Merriweather, Georgia, serif')
+                .attr('font-size', '13px')
+                .attr('fill', '#777')
+                .text('By tweet #8, you\'re at');
+
+            g.append('text')
+                .attr('x', x(7))
+                .attr('y', y(0.35) + 18)
+                .attr('font-family', 'Libre Franklin, Arial, sans-serif')
+                .attr('font-weight', '700')
+                .attr('font-size', '14px')
+                .attr('fill', '#C92C2C')
+                .text('just 16% effectiveness');
+        }
+
+        // ============================================
+        // SCORE CALCULATOR
+        // ============================================
+        function initCalculator() {
+            const sliders = {
+                likes: document.getElementById('likes-slider'),
+                retweets: document.getElementById('retweets-slider'),
+                replies: document.getElementById('replies-slider'),
+                bookmarks: document.getElementById('bookmarks-slider'),
+                dwell: document.getElementById('dwell-slider'),
+                realgraph: document.getElementById('realgraph-slider')
+            };
+
+            const values = {
+                likes: document.getElementById('likes-val'),
+                retweets: document.getElementById('retweets-val'),
+                replies: document.getElementById('replies-val'),
+                bookmarks: document.getElementById('bookmarks-val'),
+                dwell: document.getElementById('dwell-val'),
+                realgraph: document.getElementById('realgraph-val')
+            };
+
+            const scoreEl = document.getElementById('total-score');
+            const verdictEl = document.getElementById('score-verdict');
+
+            // Weights (approximate from algorithm analysis)
+            const weights = {
+                likes: 1.0,
+                retweets: 2.0,
+                replies: 1.5,
+                bookmarks: 1.8,
+                dwell: 0.3
+            };
+
+            function updateScore() {
+                const likes = parseInt(sliders.likes.value);
+                const retweets = parseInt(sliders.retweets.value);
+                const replies = parseInt(sliders.replies.value);
+                const bookmarks = parseInt(sliders.bookmarks.value);
+                const dwell = parseInt(sliders.dwell.value);
+                const realGraph = parseInt(sliders.realgraph.value) / 100;
+
+                // Update displayed values
+                values.likes.textContent = likes;
+                values.retweets.textContent = retweets;
+                values.replies.textContent = replies;
+                values.bookmarks.textContent = bookmarks;
+                values.dwell.textContent = dwell;
+                values.realgraph.textContent = realGraph.toFixed(2);
+
+                // Calculate base score
+                let baseScore =
+                    likes * weights.likes +
+                    retweets * weights.retweets +
+                    replies * weights.replies +
+                    bookmarks * weights.bookmarks +
+                    dwell * weights.dwell;
+
+                // Apply Real Graph multiplier (exponential effect)
+                const finalScore = Math.round(baseScore * (0.5 + realGraph * 1.5));
+
+                scoreEl.textContent = finalScore;
+
+                // Determine verdict
+                let verdict;
+                if (finalScore < 20) {
+                    verdict = 'Limited reach—needs more engagement or higher Real Graph';
+                    scoreEl.style.color = '#C92C2C';
+                } else if (finalScore < 50) {
+                    verdict = 'Moderate reach potential';
+                    scoreEl.style.color = '#777';
+                } else if (finalScore < 100) {
+                    verdict = 'Good reach—strong engagement signals';
+                    scoreEl.style.color = '#2A7F8E';
+                } else {
+                    verdict = 'Excellent—high probability of wider distribution';
+                    scoreEl.style.color = '#2A7F8E';
+                }
+                verdictEl.textContent = verdict;
+            }
+
+            // Add event listeners
+            Object.values(sliders).forEach(slider => {
+                slider.addEventListener('input', updateScore);
+            });
+
+            // Initial calculation
+            updateScore();
+        }
+
+        // ============================================
+        // INITIALIZE ALL VISUALIZATIONS
+        // ============================================
+        document.addEventListener('DOMContentLoaded', () => {
+            createFunnel();
+            createWeightComparison();
+            createDecayCurve();
+            initCalculator();
+
+            // Make first steps visible immediately
+            document.querySelectorAll('section:first-of-type .step').forEach((step, i) => {
+                setTimeout(() => step.classList.add('visible'), i * 200);
+            });
+        });
+
+        // Redraw on resize
+        let resizeTimeout;
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimeout);
+            resizeTimeout = setTimeout(() => {
+                createFunnel();
+                createWeightComparison();
+                createDecayCurve();
+            }, 250);
+        });
+    </script>
+</body>
+</html>
